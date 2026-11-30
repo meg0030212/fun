@@ -110,6 +110,8 @@ function BatchSetProp({ db, rows, anchor, onClose }: { db: Database; rows: Page[
 }
 
 /* ============================== TABLE ============================== */
+const MIN_COL = 36;
+
 export function TableView({ db, view, rows, newRow }: VP) {
   const props = visibleProps(db, view);
   const [propMenu, setPropMenu] = useState<{ prop: Property; anchor: HTMLElement } | null>(null);
@@ -235,21 +237,31 @@ export function TableView({ db, view, rows, newRow }: VP) {
   });
   const width = (p: Property) => liveWidths[p.id] ?? view.widths[p.id] ?? (p.type === 'title' ? 280 : 180);
 
-  const startResize = (e: React.MouseEvent, p: Property) => {
+  const [resizing, setResizing] = useState<string | null>(null);
+  const startResize = (e: React.PointerEvent, p: Property) => {
+    if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    const handle = e.currentTarget as HTMLElement;
+    try { handle.setPointerCapture(e.pointerId); } catch { /* old browsers */ }
     const x0 = e.clientX;
     const w0 = width(p);
     let w = w0;
-    const move = (ev: MouseEvent) => { w = Math.max(80, w0 + ev.clientX - x0); setLiveWidths((s) => ({ ...s, [p.id]: w })); };
+    setResizing(p.id);
+    document.body.classList.add('col-resizing');
+    const move = (ev: PointerEvent) => { w = Math.round(Math.max(MIN_COL, Math.min(1600, w0 + ev.clientX - x0))); setLiveWidths((s) => ({ ...s, [p.id]: w })); };
     const up = () => {
-      document.removeEventListener('mousemove', move);
-      document.removeEventListener('mouseup', up);
-      updateView(db.id, view.id, (v) => { v.widths[p.id] = w; });
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+      document.body.classList.remove('col-resizing');
+      setResizing(null);
+      if (w !== w0) updateView(db.id, view.id, (v) => { v.widths[p.id] = w; });
       setLiveWidths({});
     };
-    document.addEventListener('mousemove', move);
-    document.addEventListener('mouseup', up);
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
   };
 
   const total = props.reduce((a, p) => a + width(p), 0) + 40;
@@ -279,8 +291,8 @@ export function TableView({ db, view, rows, newRow }: VP) {
             )}
           </div>
           {props.map((p) => (
-            <div key={p.id} className={'th' + (dragCol === p.id ? ' dragging' : '')} style={{ width: width(p) }}
-              draggable onDragStart={(e) => { setDragCol(p.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.id); }}
+            <div key={p.id} className={'th' + (dragCol === p.id ? ' dragging' : '') + (resizing === p.id ? ' resizing' : '')} style={{ width: width(p) }}
+              draggable={!resizing} onDragStart={(e) => { if (resizing || (e.target as HTMLElement).closest('.th-resize')) { e.preventDefault(); return; } setDragCol(p.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.id); }}
               onDragOver={(e) => { if (dragCol) e.preventDefault(); }}
               onDrop={(e) => {
                 e.preventDefault();
@@ -296,7 +308,8 @@ export function TableView({ db, view, rows, newRow }: VP) {
               onDragEnd={() => setDragCol(null)}
               onClick={(e) => setPropMenu({ prop: p, anchor: e.currentTarget as HTMLElement })}>
               <PropIcon type={p.type} /><span className="th-name">{p.name}</span>
-              <span className="th-resize" onMouseDown={(e) => startResize(e, p)} onClick={(e) => e.stopPropagation()} />
+              <span className="th-resize" title="拖曳調整欄寬（雙擊恢復預設）" draggable={false} onPointerDown={(e) => startResize(e, p)} onClick={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => { e.stopPropagation(); updateView(db.id, view.id, (v) => { delete v.widths[p.id]; }); }} />
             </div>
           ))}
           <div className="th th-add" onClick={(e) => setAddProp(e.currentTarget as HTMLElement)}><Icon.plus size={14} /></div>

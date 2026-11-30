@@ -1388,3 +1388,19 @@ span.c-default { color: var(--text) !important; }
 .tbl-row:hover .cell-title-wrap .open-btn { display: inline-flex; opacity: 1; }
 @container (max-width: 90px) { .cell-title-wrap .open-btn { font-size: 0; gap: 0; padding: 0 4px; } }
 .td-title { container-type: inline-size; }
+
+/* column resizing: a wider grab area that works with mouse, pen and touch */
+.th-resize { right: -4px; width: 8px; touch-action: none; }
+.th.resizing .th-resize, body.col-resizing .th-resize:hover { background: rgba(35, 131, 226, .6); }
+body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-select: none !important; }
+.th { min-width: 0; }
+.th-name { min-width: 0; }
+
+/* narrow columns: the link button floats instead of squeezing the value; 計算 never wraps */
+.cell-text-wrap { position: relative; min-width: 0; }
+.cell-text-wrap .cell-link-btn { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: none; }
+.td:hover .cell-text-wrap .cell-link-btn, .prop-val:hover .cell-text-wrap .cell-link-btn { display: inline-flex; }
+.td { overflow: hidden; }
+.td.td-fill, .td:has(.fill-handle) { overflow: visible; }
+.td.calc { white-space: nowrap; overflow: hidden; }
+.td.calc > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
