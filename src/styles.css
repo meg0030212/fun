@@ -1381,3 +1381,10 @@ body.pl-resizing-xy, body.pl-resizing-xy * { cursor: nwse-resize !important; use
 .ft-split .ft-btn:first-child { padding-right: 2px; border-radius: 4px 0 0 4px; }
 .ft-split .ft-btn.caret { padding: 0 3px; min-width: 0; border-radius: 0 4px 4px 0; color: var(--text-2); }
 span.c-default { color: var(--text) !important; }
+
+/* the 開啟 button floats over the title cell instead of taking room from the name (narrow columns) */
+.cell-title-wrap { position: relative; }
+.cell-title-wrap .open-btn { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: none; z-index: 1; }
+.tbl-row:hover .cell-title-wrap .open-btn { display: inline-flex; opacity: 1; }
+@container (max-width: 90px) { .cell-title-wrap .open-btn { font-size: 0; gap: 0; padding: 0 4px; } }
+.td-title { container-type: inline-size; }
