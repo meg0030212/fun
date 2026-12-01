@@ -1404,3 +1404,7 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .td.td-fill, .td:has(.fill-handle) { overflow: visible; }
 .td.calc { white-space: nowrap; overflow: hidden; }
 .td.calc > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* simple table: the heading row is bold only (no grey fill), and the delete-row column never gets a fill */
+.blk-table tr.head td { background: transparent; font-weight: 600; }
+.blk-table tr.head td.row-del-cell, .blk-table td.row-del-cell { background: transparent !important; border: 0 !important; }
