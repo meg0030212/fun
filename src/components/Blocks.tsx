@@ -243,17 +243,76 @@ function SimpleTable({ block, update, readOnly }: Props) {
     document.addEventListener('mousemove', move);
     document.addEventListener('mouseup', up);
   };
+  /* ---- drag a whole row / column by its grip ---- */
+  const tableRef = useRef<HTMLTableElement | null>(null);
+  const [mv, setMv] = useState<{ axis: 'row' | 'col'; from: number; to: number } | null>(null);
+  const [hoverCol, setHoverCol] = useState<number | null>(null);
+  const startMove = (e: React.PointerEvent, axis: 'row' | 'col', from: number) => {
+    if (e.button !== 0 || readOnly) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const grip = e.currentTarget as HTMLElement;
+    try { grip.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    const table = tableRef.current!;
+    // the cells along the axis: one td per row (first column) or per column (first row)
+    const cells = axis === 'row'
+      ? Array.from(table.querySelectorAll<HTMLElement>('tbody > tr')).map((tr) => tr.children[0] as HTMLElement)
+      : Array.from(table.querySelectorAll<HTMLElement>('tbody > tr:first-child > td:not(.row-del-cell)'));
+    let to = from;
+    setMv({ axis, from, to });
+    document.body.classList.add(axis === 'row' ? 'tbl-moving-row' : 'tbl-moving-col');
+    const move = (ev: PointerEvent) => {
+      const pos = axis === 'row' ? ev.clientY : ev.clientX;
+      // insertion point: before the first cell whose middle is past the pointer
+      let i = cells.findIndex((c) => { const r = c.getBoundingClientRect(); return pos < (axis === 'row' ? r.top + r.height / 2 : r.left + r.width / 2); });
+      if (i < 0) i = cells.length;
+      if (i !== to) { to = i; setMv({ axis, from, to }); }
+    };
+    const up = () => {
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', up);
+      grip.removeEventListener('pointercancel', up);
+      document.body.classList.remove('tbl-moving-row', 'tbl-moving-col');
+      setMv(null);
+      const dest = to > from ? to - 1 : to;
+      if (dest === from) return;
+      const reorder = <T,>(a: T[]) => { const b = [...a]; const [x] = b.splice(from, 1); b.splice(dest, 0, x); return b; };
+      update({ rows: axis === 'row' ? reorder(rows) : rows.map((r) => reorder(r)) });
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', up);
+    grip.addEventListener('pointercancel', up);
+  };
+  /** class for a row / cell while something is dragged over it */
+  const dropCls = (axis: 'row' | 'col', i: number, last: number) => {
+    if (!mv || mv.axis !== axis) return '';
+    let c = mv.from === i ? ' moving' : '';
+    if (mv.to !== mv.from && mv.to !== mv.from + 1) {
+      if (mv.to === i) c += axis === 'row' ? ' drop-above' : ' drop-left';
+      if (mv.to === last + 1 && i === last) c += axis === 'row' ? ' drop-below' : ' drop-right';
+    }
+    return c;
+  };
+
   const delRow = (i: number) => rows.length > 1 && update({ rows: rows.filter((_, k) => k !== i) });
   const delCol = (i: number) => cols > 1 && update({ rows: rows.map((r) => r.filter((_, k) => k !== i)) });
   return (
     <div className="blk-table-wrap">
       <div className="blk-table-scroll">
-        <table className="blk-table" {...grid}>
+        <table className="blk-table" ref={tableRef} {...grid}
+          onMouseOver={(e) => { const td = (e.target as HTMLElement).closest<HTMLElement>('td[data-gc]'); const c = td ? Number(td.dataset.gc) : null; if (c !== hoverCol) setHoverCol(c); }}
+          onMouseLeave={() => setHoverCol(null)}>
           <tbody>
             {rows.map((row, r) => (
-              <tr key={r} className={r === 0 && block.headerRow ? 'head' : ''}>
+              <tr key={r} className={(r === 0 && block.headerRow ? 'head' : '') + dropCls('row', r, rows.length - 1)}>
                 {row.map((cell, c) => (
-                  <td key={c} data-gr={r} data-gc={c}>
+                  <td key={c} data-gr={r} data-gc={c} className={dropCls('col', c, cols - 1).trim() || undefined}>
+                    {!readOnly && c === 0 && (
+                      <span className="tbl-grip row" title="拖曳以移動這一列" onPointerDown={(e) => startMove(e, 'row', r)}><Icon.drag size={12} /></span>
+                    )}
+                    {!readOnly && r === 0 && (
+                      <span className={'tbl-grip col' + (hoverCol === c || mv?.from === c && mv.axis === 'col' ? ' show' : '')} title="拖曳以移動這一欄" onPointerDown={(e) => startMove(e, 'col', c)}><Icon.drag size={12} /></span>
+                    )}
                     <Editable html={cell} readOnly={readOnly} onChange={(h) => setCell(r, c, h)}
                       onKeyDown={(e, el) => {
                         if (e.key === 'Tab') {
