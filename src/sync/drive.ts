@@ -65,22 +65,34 @@ export class DriveProvider implements Provider {
     });
   }
 
+  /** load Google's sign-in script ahead of time, so a later click can open its window synchronously
+      (Safari and some popup blockers only allow windows opened directly inside the click) */
+  async prepare() { try { await this.ensureClient(); } catch { /* offline: tried again on the next click */ } }
+
+  private request(prompt: '' | 'consent'): Promise<string> {
+    return new Promise<string>((res, rej) => {
+      this.pending.push({ res, rej });
+      try { this.client.requestAccessToken({ prompt }); } catch (e: any) { this.pending.splice(0).forEach((w) => w.rej(e)); }
+    });
+  }
+
   /** must be called from a user click the first time (opens Google's popup) */
   async authorize(prompt: '' | 'consent' = ''): Promise<void> {
+    if (this.client) { await this.request(prompt); return; } // no await before the window opens
     await this.ensureClient();
-    await new Promise<string>((res, rej) => {
-      this.pending.push({ res, rej });
-      this.client.requestAccessToken({ prompt });
-    });
+    await this.request(prompt);
   }
 
   tokenValid(marginMs = 60_000) { return !!this.token && Date.now() < this.expiresAt - marginMs; }
 
   needsAuth() { return !this.tokenValid(); }
 
-  /** called on user clicks: refresh the token shortly before it expires (popup closes on its own) */
+  /** minutes left on the current sign-in (0 when expired) */
+  minutesLeft() { return this.token ? Math.max(0, (this.expiresAt - Date.now()) / 60_000) : 0; }
+
+  /** called on user clicks / key presses: renew the sign-in before it runs out (Google's window closes on its own) */
   async refreshOnGesture() {
-    if (this.tokenValid(5 * 60_000) || this.pending.length) return;
+    if (this.tokenValid(15 * 60_000) || this.pending.length) return;
     try { await this.authorize(''); } catch { /* ignored; status shows reconnect */ }
   }
 

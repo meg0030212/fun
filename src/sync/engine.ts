@@ -58,7 +58,6 @@ let busy = false;
 let again = false;
 let applying = false;
 let timer: number | undefined;
-let gestureTried = false;
 
 function scheduleSync(ms = 2500) {
   window.clearTimeout(timer);
@@ -152,7 +151,6 @@ export async function syncNow(): Promise<void> {
 
 function attach(p: Provider) {
   provider = p;
-  gestureTried = false;
   cfg.kind = p.kind;
   saveCfg();
   setStatus({ kind: p.kind, label: p.label, clientId: cfg.clientId });
@@ -186,7 +184,6 @@ export async function connectFile(create: boolean) {
 
 export async function reconnect() {
   if (!provider) return;
-  gestureTried = false;
   try {
     if (provider instanceof DriveProvider) await provider.authorize('');
     else if (provider instanceof FileProvider) await provider.authorize();
@@ -261,21 +258,28 @@ export async function initSync() {
   window.addEventListener('focus', () => provider && scheduleSync(300));
   window.addEventListener('online', () => provider && scheduleSync(300));
   window.setInterval(() => { if (provider && document.visibilityState === 'visible') void syncNow(); }, 30_000);
-  // OAuth tokens and file permissions can only be renewed during a user gesture:
-  // use the first click after they lapse to renew them quietly.
-  document.addEventListener('pointerdown', () => {
-    if (!provider || gestureTried) return;
-    const near = provider instanceof DriveProvider ? !provider.tokenValid(5 * 60_000) : provider.needsAuth();
-    if (!near) return;
-    gestureTried = true;
+  // Google sign-ins last an hour and file permissions end with the browser session; both can only be
+  // renewed during a user action. Use clicks to renew them quietly — well before a Google
+  // sign-in runs out, and again later if an attempt was blocked or cancelled.
+  let lastTry = 0;
+  const onGesture = () => {
+    if (!provider || Date.now() - lastTry < 20_000) return;
+    const due = provider instanceof DriveProvider ? !provider.tokenValid(15 * 60_000) : provider.needsAuth();
+    if (!due) return;
+    lastTry = Date.now();
+    const wasExpired = provider.needsAuth();
     provider.refreshOnGesture().then(() => {
-      if (!provider?.needsAuth()) { gestureTried = false; void syncNow(); }
+      if (provider && !provider.needsAuth() && (wasExpired || status.state === 'needs-auth')) void syncNow();
     });
-  }, true);
+  };
+  document.addEventListener('pointerdown', onGesture, true);
+  // coming back to this tab: fetch what other devices saved right away
+  document.addEventListener('visibilitychange', () => { if (provider && document.visibilityState === 'visible') scheduleSync(200); });
 
   if (cfg.kind === 'drive' && cfg.clientId) {
     const p = new DriveProvider(cfg.clientId, cfg.fileId ?? null);
     attach(p);
+    void p.prepare();
     setStatus({ state: p.needsAuth() ? 'needs-auth' : 'syncing' });
     if (!p.needsAuth()) void syncNow();
   } else if (cfg.kind === 'file') {
