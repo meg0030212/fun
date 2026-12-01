@@ -1408,3 +1408,8 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 /* simple table: the heading row is bold only (no grey fill), and the delete-row column never gets a fill */
 .blk-table tr.head td { background: transparent; font-weight: 600; }
 .blk-table tr.head td.row-del-cell, .blk-table td.row-del-cell { background: transparent !important; border: 0 !important; }
+
+/* simple table: the block is only as wide as the table, so ＋欄 and 標題列 sit right beside it */
+.blk-table-wrap { width: fit-content; max-width: 100%; }
+.blk-table-scroll { max-width: 100%; }
+.tbl-foot-row { gap: 16px; }
