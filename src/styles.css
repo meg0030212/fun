@@ -1413,3 +1413,22 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .blk-table-wrap { width: fit-content; max-width: 100%; }
 .blk-table-scroll { max-width: 100%; }
 .tbl-foot-row { gap: 16px; }
+
+/* simple table: drag grips for whole rows (left) and columns (top) */
+.blk-table-scroll { padding-left: 22px; padding-top: 14px; margin-top: -14px; }
+.blk-table-wrap { margin-left: -22px; }
+.tbl-foot-row { padding-left: 22px; }
+.blk-table-scroll .tbl-add-col { top: 14px; }
+.tbl-grip { position: absolute; display: flex; align-items: center; justify-content: center; color: var(--text-3); border-radius: 3px; cursor: grab; opacity: 0; touch-action: none; z-index: 2; transition: opacity .1s; }
+.tbl-grip:hover { background: var(--bg-hover-strong); color: var(--text-2); }
+.tbl-grip.row { left: -21px; top: 50%; width: 16px; height: 22px; transform: translateY(-50%); }
+.tbl-grip.col { top: -14px; left: 50%; width: 22px; height: 14px; transform: translateX(-50%); }
+.tbl-grip.col svg { transform: rotate(90deg); }
+.blk-table tr:hover .tbl-grip.row, .tbl-grip.col.show { opacity: 1; }
+body.tbl-moving-row, body.tbl-moving-row * , body.tbl-moving-col, body.tbl-moving-col * { cursor: grabbing !important; user-select: none !important; }
+.blk-table tr.moving td, .blk-table td.moving { background: var(--blue-soft) !important; }
+.blk-table tr.moving .tbl-grip.row, .blk-table td.moving .tbl-grip.col { opacity: 1; }
+.blk-table tr.drop-above td:not(.row-del-cell) { box-shadow: inset 0 3px 0 var(--blue); }
+.blk-table tr.drop-below td:not(.row-del-cell) { box-shadow: inset 0 -3px 0 var(--blue); }
+.blk-table td.drop-left { box-shadow: inset 3px 0 0 var(--blue); }
+.blk-table td.drop-right { box-shadow: inset -3px 0 0 var(--blue); }
