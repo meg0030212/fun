@@ -30,6 +30,7 @@ export const SLASH_ITEMS: SlashItem[] = [
   { key: 'mention', label: '提及頁面', desc: '連結到工作區中的另一個頁面。', thumb: '↗', section: '基本區塊', keywords: 'link page mention 連結 提及', special: 'mention' },
 
   { key: 'image', label: '圖片', desc: '上傳或嵌入連結。', thumb: '🖼', section: '媒體', keywords: 'image picture photo img 圖片 照片', type: 'image' },
+  { key: 'annotation', label: '圖片標註', desc: '在圖片或 PDF 上畫箭頭、框線、文字、便利貼和螢光筆。', thumb: '✎', section: '媒體', keywords: 'annotate annotation markup draw pdf whiteboard 標註 圖片標註 註記 批註 畫圖 螢光筆 便利貼 箭頭', type: 'annotation' },
   { key: 'video', label: '影片', desc: '嵌入 YouTube 或 Vimeo 影片。', thumb: '▶', section: '媒體', keywords: 'video youtube vimeo 影片', type: 'video' },
   { key: 'bookmark', label: '網頁書籤', desc: '以視覺書籤呈現連結。', thumb: '🔖', section: '媒體', keywords: 'bookmark link url web 書籤', type: 'bookmark' },
   { key: 'embed', label: '嵌入', desc: '嵌入任何網頁內容。', thumb: '⧉', section: '媒體', keywords: 'embed iframe 嵌入', type: 'embed' },

@@ -3,19 +3,23 @@ import { isImeKey } from '../ime';
 import katex from 'katex';
 import type { Block } from '../types';
 import { useStore } from '../store';
-import { navigate } from '../ui';
+import { navigate, toast } from '../ui';
 import { escapeHtml, hostname, htmlToText, pickFile, readFileAsDataURL, safeUrl, youtubeEmbed } from '../utils';
 import { PageIcon } from './EmojiPicker';
 import { Icon } from './Icons';
 import { DatabaseView } from './db/DatabaseView';
 import { Editable } from './Editable';
 import { useGrid } from '../gridNav';
+import { AnnotationBlock } from './AnnotationBlock';
+import { AIcon } from '../annotate/icons';
+import { makeDoc } from '../annotate/model';
+import { urlToPicture } from '../annotate/images';
 
 interface Props {
   block: Block;
   pageId: string;
   readOnly: boolean;
-  update: (patch: Partial<Block>) => void;
+  update: (patch: Partial<Block>, kind?: 'structural' | 'typing' | 'silent') => void;
   select: () => void;
 }
 
@@ -25,6 +29,7 @@ export function BlockContentExtra(props: Props) {
     case 'page': return <PageLinkBlock {...props} />;
     case 'database': return block.dbId ? <DatabaseView dbId={block.dbId} inline /> : null;
     case 'image': return <ImageBlock {...props} />;
+    case 'annotation': return <AnnotationBlock {...props} />;
     case 'bookmark': case 'embed': case 'video': return <MediaBlock {...props} />;
     case 'equation': return <EquationBlock {...props} />;
     case 'toc': return <TocBlock {...props} />;
@@ -89,6 +94,15 @@ function ImageBlock({ block, update, readOnly, select }: Props) {
       </Placeholder>
     );
   }
+  // turn this picture into a 圖片標註 block (the picture becomes its locked base)
+  const annotate = async () => {
+    try {
+      const pic = await urlToPicture(block.url!);
+      update({ type: 'annotation', annot: makeDoc([pic], 'image'), url: undefined, width: undefined });
+    } catch {
+      toast('無法讀取這張圖片');
+    }
+  };
   const startResize = (e: React.MouseEvent, side: 1 | -1) => {
     e.preventDefault();
     e.stopPropagation();
@@ -117,6 +131,7 @@ function ImageBlock({ block, update, readOnly, select }: Props) {
           <span className="img-resize left" onMouseDown={(e) => startResize(e, -1)} />
           <span className="img-resize right" onMouseDown={(e) => startResize(e, 1)} />
           <div className="img-tools">
+            <button className="btn-chip" onClick={(e) => { e.stopPropagation(); void annotate(); }} title="在圖片上標註"><AIcon.highlight size={13} /></button>
             <button className="btn-chip" onClick={(e) => { e.stopPropagation(); window.open(block.url, '_blank'); }} title="原始圖片"><Icon.expand size={13} /></button>
             <button className="btn-chip" onClick={(e) => { e.stopPropagation(); update({ url: undefined, width: undefined }); }} title="更換"><Icon.edit size={13} /></button>
           </div>

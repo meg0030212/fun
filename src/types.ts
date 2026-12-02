@@ -1,9 +1,11 @@
+import type { AnnotDoc } from './annotate/model';
+
 export type BlockType =
   | 'text' | 'h1' | 'h2' | 'h3'
   | 'bulleted' | 'numbered' | 'todo' | 'toggle'
   | 'quote' | 'callout' | 'divider' | 'code'
   | 'image' | 'page' | 'database' | 'bookmark' | 'embed' | 'video'
-  | 'equation' | 'toc' | 'table';
+  | 'equation' | 'toc' | 'table' | 'annotation';
 
 export interface Block {
   id: string;
@@ -22,6 +24,10 @@ export interface Block {
   rows?: string[][];
   headerRow?: boolean;
   width?: number;
+  /** 圖片標註: base picture(s) and the shapes drawn on them */
+  annot?: AnnotDoc;
+  /** 圖片標註: canvas height in pixels */
+  height?: number;
 }
 
 export interface Comment {
