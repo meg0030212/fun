@@ -125,6 +125,7 @@ export function blocksToMarkdown(page: Page, s: State): string {
       case 'code': lines.push('```' + (b.lang && b.lang !== 'plain' ? b.lang : ''), b.html, '```'); break;
       case 'equation': lines.push('$$', b.html, '$$'); break;
       case 'image': lines.push(`![${b.caption || ''}](${b.url || ''})`); break;
+      case 'annotation': lines.push('*〔圖片標註〕*'); break;
       case 'bookmark': case 'embed': case 'video': lines.push(b.url ? `[${b.url}](${b.url})` : ''); break;
       case 'page': { const p = b.pageId ? s.pages[b.pageId] : null; if (p) lines.push(`[${p.icon || ''} ${p.title || '未命名'}](#p-${p.id})`); break; }
       case 'database': { const db = b.dbId ? s.dbs[b.dbId] : null; lines.push(`*資料庫：${db?.title || '未命名'}*`); break; }
@@ -164,6 +165,7 @@ export function blocksToHtml(blocks: Block[], s: State): string {
       case 'code': return `<pre><code>${escapeHtml(b.html)}</code></pre>`;
       case 'image': return b.url ? `<figure><img src="${escapeHtml(b.url)}" style="max-width:100%"><figcaption>${escapeHtml(b.caption || '')}</figcaption></figure>` : '';
       case 'page': { const p = b.pageId ? s.pages[b.pageId] : null; return p ? `<p>📄 ${escapeHtml(p.title || '未命名')}</p>` : ''; }
+      case 'annotation': return '<p><em>〔圖片標註〕</em></p>';
       case 'table': return '<table border="1" cellpadding="6" style="border-collapse:collapse">' + (b.rows || []).map((r, i) => '<tr>' + r.map((c) => i === 0 && b.headerRow ? `<th>${c}</th>` : `<td>${c}</td>`).join('') + '</tr>').join('') + '</table>';
       default: return `<p style="margin-left:${b.indent * 24}px">${b.html}</p>`;
     }

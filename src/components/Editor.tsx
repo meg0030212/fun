@@ -146,6 +146,8 @@ export function Editor({ page, readOnly }: { page: Page; readOnly?: boolean }) {
       if (b.type === 'code' && type !== 'code') b.html = escapeHtml(b.html).replace(/\n/g, '<br>');
       else if (type === 'code' && b.type !== 'code') b.html = htmlToText(b.html);
       if (!TEXT_TYPES.includes(b.type)) b.html = '';
+      // a 圖片標註 turned into something else doesn't keep its (large) pictures
+      if (b.type === 'annotation' && type !== 'annotation') { delete b.annot; delete b.height; }
       b.type = type;
       if (type === 'todo' && b.checked === undefined) b.checked = false;
       if (type === 'callout') { const d = calloutDefaults(); b.icon = b.icon || d.icon; b.color = b.color || (d.color === 'default' ? undefined : d.color); }
@@ -233,7 +235,7 @@ export function Editor({ page, readOnly }: { page: Page; readOnly?: boolean }) {
     if (TEXT_TYPES.includes(type)) focusBlock(id, 'end');
     else {
       // blocks with their own input (equation editor, url box) keep focus; others move to a text block after
-      const ownInput = ['equation', 'image', 'bookmark', 'embed', 'video'].includes(type);
+      const ownInput = ['equation', 'image', 'annotation', 'bookmark', 'embed', 'video'].includes(type);
       if (ownInput) (document.activeElement as HTMLElement | null)?.blur();
       ensureTextAfter(id, !ownInput);
     }
@@ -1091,7 +1093,7 @@ export function Editor({ page, readOnly }: { page: Page; readOnly?: boolean }) {
       case 'divider':
         return <div className="blk-divider" onClick={() => setSelected([b.id])}><hr /></div>;
       default:
-        return <BlockContentExtra block={b} pageId={pageId} readOnly={!!readOnly} update={(patch) => updateBlock(b.id, patch)} select={() => setSelected([b.id])} />;
+        return <BlockContentExtra block={b} pageId={pageId} readOnly={!!readOnly} update={(patch, kind) => updateBlock(b.id, patch, kind)} select={() => setSelected([b.id])} />;
     }
   };
 
