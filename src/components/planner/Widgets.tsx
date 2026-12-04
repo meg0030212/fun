@@ -121,7 +121,7 @@ export function addEvent(src: PlannerSource | undefined, day: string, time?: str
     e.setHours(e.getHours() + 1);
     value = `${day}T${time}/${toLocalIso(e, true)}`;
   }
-  openPeek(addRow(db.id, { ...defaultsFromFilters(db, { filters: src.filters }), [prop.id]: value }));
+  openPeek(addRow(db.id, { ...defaultsFromFilters(db, src), [prop.id]: value }));
 }
 
 /* ---------------- notes ---------------- */

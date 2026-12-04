@@ -37,7 +37,7 @@ type Item = Ev & { prop: Property };
 function selfSource(db: Database, view: View): Source {
   const prop = db.properties.find((p) => p.id === view.dateProp);
   return {
-    id: 'self', dbId: db.id, color: view.calSelf?.color || 'blue', filters: view.filters,
+    id: 'self', dbId: db.id, color: view.calSelf?.color || 'blue', filters: view.filters, filterMode: view.filterMode,
     tagProp: view.calSelf?.tagProp, hidden: view.calSelf?.hidden, dateProp: prop?.type === 'date' ? prop.id : undefined,
   };
 }
@@ -242,7 +242,7 @@ export function CalendarView({ db, view, rows, newRow }: VP) {
             onClick={() => changeSource(s.id, (x) => { x.hidden = !x.hidden; })}>{!s.hidden && <Icon.check size={11} />}</button>
           <button className="pl-src-name" title="設定顏色、篩選、標籤" onClick={(e) => setSrcEdit({ id: s.id, anchor: e.currentTarget })}>
             {s.id === 'self' ? dbTitle(db.id) : sourceName(s)}
-            {s.id !== 'self' && s.filters.length > 0 && <span className="pl-src-filter"><Icon.filter size={11} /> {dbs[s.dbId] ? describeFilters(dbs[s.dbId], s.filters) || '篩選' : '篩選'}</span>}
+            {s.id !== 'self' && s.filters.length > 0 && <span className="pl-src-filter"><Icon.filter size={11} /> {dbs[s.dbId] ? describeFilters(dbs[s.dbId], s) || '篩選' : '篩選'}</span>}
           </button>
         </div>
       ))}

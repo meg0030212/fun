@@ -6,6 +6,7 @@ import { navigate } from '../ui';
 import { COLORS, COLOR_NAMES } from '../utils';
 import { dbTitle, Source, sourceTagProp } from '../eventSources';
 import { FilterRows } from './db/FilterEditor';
+import { filtersUseOr, setFilters } from './db/dbutils';
 import { Icon } from './Icons';
 import { Popover } from './Popover';
 
@@ -61,10 +62,12 @@ export function SourceEditor({ src, anchor, onClose, onChange, onRemove, extra, 
         )}
         <div className="strong small" style={{ marginTop: 4 }}>篩選</div>
         {filtersNote ? <div className="muted small">{filtersNote}</div> : db ? (
-          <FilterRows db={db} filters={src.filters} empty="顯示這個資料庫的全部行程。新增條件可以只看部分內容，例如「類別 是 工作」。"
-            onChange={(next) => onChange((x) => { x.filters = next as any; })} />
+          <FilterRows db={db} value={src} empty="顯示這個資料庫的全部行程。新增條件可以只看部分內容，例如「類別 是 工作」。"
+            onChange={(next) => onChange((x) => setFilters(x, next))} />
         ) : <div className="muted small">找不到這個資料庫，可能已被刪除。</div>}
-        {!filtersNote && src.filters.length > 0 && <div className="muted small">從這裡新增的行程，會自動填入符合篩選的值（例如類別設為「工作」）。</div>}
+        {!filtersNote && src.filters.length > 0 && (
+          <div className="muted small">從這裡新增的行程，會自動填入符合篩選的值（例如類別設為「工作」）。{filtersUseOr(src) && '有「或」的時候，會照第一個能填的條件填入。'}</div>
+        )}
         {extra}
         <label className="pl-src-opt"><input type="checkbox" checked={!!src.hidden} onChange={(e) => onChange((x) => { x.hidden = e.target.checked; })} /> 暫時隱藏</label>
         <div className="pl-edit-row" style={{ justifyContent: 'space-between', marginTop: 4 }}>

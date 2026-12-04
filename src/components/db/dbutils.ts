@@ -1,4 +1,4 @@
-import type { Database, Filter, Page, Property, PropType, View } from '../../types';
+import type { Database, Filter, FilterGroup, FilterItem, FilterMode, FilterSet, Page, Property, PropType, View } from '../../types';
 import { formatDateTime, parseISODate } from '../../utils';
 import { formatDateValue, startTime } from '../../dates';
 import { FDate, formulaValue, toText, dateResultIso } from '../../formula';
@@ -124,42 +124,58 @@ function dayNum(v: any): number | null {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
-function matchFilter(row: Page, f: Filter, prop: Property): boolean {
+export const isGroup = (x: FilterItem): x is FilterGroup => Array.isArray((x as FilterGroup).filters);
+
+const isChoice = (t: PropType) => t === 'select' || t === 'status' || t === 'multi_select';
+
+/** the operator a condition really uses: one that suits the property's type, as the editor shows it */
+export function opOf(f: Filter, prop: Property): string {
+  const ops = opsFor(prop.type);
+  return ops.some((o) => o.op === f.op) ? f.op : ops[0].op;
+}
+
+/** false while a condition still lacks its value (e.g. 類別 是 with no option picked): it narrows nothing */
+function isSet(f: Filter, prop: Property, op: string): boolean {
+  if (opsFor(prop.type).find((o) => o.op === op)?.noValue) return true;
+  const v = f.value;
+  if (v === undefined || v === null || v === '') return false;
+  if (prop.type === 'number') return !isNaN(Number(v));
+  if (isChoice(prop.type)) return !!prop.options?.some((o) => o.id === v);
+  if (prop.type === 'date' || prop.type === 'created_time' || prop.type === 'last_edited_time') return dayNum(v) !== null;
+  return true;
+}
+
+function matchFilter(row: Page, f: Filter, prop: Property, op: string): boolean {
   const v = getValue(row, prop);
-  if (f.op === 'empty') return prop.type === 'checkbox' ? !v : isEmpty(v);
-  if (f.op === 'not_empty') return !isEmpty(v);
+  if (op === 'empty') return prop.type === 'checkbox' ? !v : isEmpty(v);
+  if (op === 'not_empty') return !isEmpty(v);
   const fv = f.value;
   switch (prop.type) {
     case 'number': {
-      if (fv === undefined || fv === '') return true;
-      const a = Number(v), b = Number(fv);
       if (isEmpty(v)) return false;
-      return { eq: a === b, neq: a !== b, gt: a > b, lt: a < b, gte: a >= b, lte: a <= b }[f.op as 'eq'] ?? true;
+      const a = Number(v), b = Number(fv);
+      return { eq: a === b, neq: a !== b, gt: a > b, lt: a < b, gte: a >= b, lte: a <= b }[op as 'eq'] ?? true;
     }
     case 'select': case 'status':
-      if (!fv) return true;
-      return f.op === 'is' ? v === fv : v !== fv;
+      return op === 'is' ? v === fv : v !== fv;
     case 'multi_select': {
-      if (!fv) return true;
       const has = Array.isArray(v) && v.includes(fv);
-      return f.op === 'has' ? has : !has;
+      return op === 'has' ? has : !has;
     }
-    case 'checkbox': return f.op === 'checked' ? !!v : !v;
+    case 'checkbox': return op === 'checked' ? !!v : !v;
     case 'date': case 'created_time': case 'last_edited_time': {
       const d = dayNum(v);
       const today = dayNum(Date.now())!;
-      if (f.op === 'past_week') return d !== null && d <= today && d >= today - 7 * 864e5;
-      if (f.op === 'next_week') return d !== null && d >= today && d <= today + 7 * 864e5;
-      const t = dayNum(fv);
-      if (t === null) return true;
+      if (op === 'past_week') return d !== null && d <= today && d >= today - 7 * 864e5;
+      if (op === 'next_week') return d !== null && d >= today && d <= today + 7 * 864e5;
+      const t = dayNum(fv)!;
       if (d === null) return false;
-      return f.op === 'is' ? d === t : f.op === 'before' ? d < t : d > t;
+      return op === 'is' ? d === t : op === 'before' ? d < t : d > t;
     }
     default: {
       const s = (prop.type === 'formula' ? displayText(row, prop) : String(v ?? '')).toLowerCase();
-      const q = String(fv ?? '').toLowerCase();
-      if (!q) return true;
-      switch (f.op) {
+      const q = String(fv).toLowerCase();
+      switch (op) {
         case 'contains': return s.includes(q);
         case 'not_contains': return !s.includes(q);
         case 'is': return s === q;
@@ -170,6 +186,27 @@ function matchFilter(row: Page, f: Filter, prop: Property): boolean {
       return true;
     }
   }
+}
+
+type RowTest = (row: Page) => boolean;
+
+/** one test for a whole filter list (且: every entry, 或: any entry); null when nothing in it narrows the rows */
+function compileFilters(db: Database, items: FilterItem[], mode: FilterMode | undefined): RowTest | null {
+  const tests: RowTest[] = [];
+  for (const it of items) {
+    if (isGroup(it)) {
+      const t = compileFilters(db, it.filters, it.mode);
+      if (t) tests.push(t);
+      continue;
+    }
+    const prop = db.properties.find((p) => p.id === it.propId);
+    if (!prop) continue;
+    const op = opOf(it, prop);
+    if (isSet(it, prop, op)) tests.push((r) => matchFilter(r, it, prop, op));
+  }
+  if (!tests.length) return null;
+  if (tests.length === 1) return tests[0];
+  return mode === 'or' ? (r) => tests.some((t) => t(r)) : (r) => tests.every((t) => t(r));
 }
 
 function sortKey(row: Page, prop: Property): any {
@@ -190,11 +227,7 @@ function sortKey(row: Page, prop: Property): any {
 }
 
 export function processRows(rows: Page[], db: Database, view: View, search: string): Page[] {
-  let out = rows.slice().sort((a, b) => a.sort - b.sort);
-  view.filters.forEach((f) => {
-    const prop = db.properties.find((p) => p.id === f.propId);
-    if (prop) out = out.filter((r) => matchFilter(r, f, prop));
-  });
+  let out = filterRows(rows.slice().sort((a, b) => a.sort - b.sort), db, view);
   if (search.trim()) {
     const q = search.trim().toLowerCase();
     out = out.filter((r) => db.properties.some((p) => displayText(r, p).toLowerCase().includes(q)));
@@ -217,40 +250,102 @@ export function processRows(rows: Page[], db: Database, view: View, search: stri
   return out;
 }
 
-/** default props for a new row given the view's filters */
-/** rows that pass every filter (AND) */
-export function filterRows(rows: Page[], db: Database, filters: Filter[]): Page[] {
-  let out = rows;
-  filters.forEach((f) => {
-    const prop = db.properties.find((p) => p.id === f.propId);
-    if (prop) out = out.filter((r) => matchFilter(r, f, prop));
+/** rows that pass a view's or a linked source's filters */
+export function filterRows(rows: Page[], db: Database, set: FilterSet): Page[] {
+  const test = compileFilters(db, set.filters, set.filterMode);
+  return test ? rows.filter(test) : rows;
+}
+
+/** "類別 是 工作" */
+function describeCondition(db: Database, f: Filter): string {
+  const p = db.properties.find((x) => x.id === f.propId);
+  if (!p) return '';
+  const op = opsFor(p.type).find((o) => o.op === opOf(f, p));
+  let val = f.value ?? '';
+  if (isChoice(p.type) && f.value) val = p.options?.find((o) => o.id === f.value)?.name || '';
+  return `${p.name} ${op?.label || ''}${op?.noValue ? '' : ' ' + val}`.trim();
+}
+
+/** true when 或 combines two or more entries anywhere in the list */
+function usesOr(items: FilterItem[], mode: FilterMode | undefined): boolean {
+  return (mode === 'or' && items.length > 1) || items.some((x) => isGroup(x) && usesOr(x.filters, x.mode));
+}
+
+/** true when the filters say 或 anywhere */
+export function filtersUseOr(set: FilterSet): boolean {
+  return usesOr(set.filters, set.filterMode);
+}
+
+/** text of a filter list; with no 或 anywhere, 且 is written as 、 (類別 是 工作、狀態 是 完成) */
+function describeList(db: Database, items: FilterItem[], mode: FilterMode | undefined, plainAnd: boolean, bracket: boolean): string {
+  const parts = items
+    .map((it) => (isGroup(it) ? describeList(db, it.filters, it.mode, plainAnd, true) : describeCondition(db, it)))
+    .filter(Boolean);
+  const word = mode === 'or' ? '或' : '且';
+  let s = '';
+  parts.forEach((t, i) => {
+    // full-width brackets carry their own spacing: 「完成 或（工作 且 高）」
+    if (i > 0) s += plainAnd && word === '且' ? '、' : (parts[i - 1].endsWith('）') ? '' : ' ') + word + (t.startsWith('（') ? '' : ' ');
+    s += t;
   });
-  return out;
+  return bracket && parts.length > 1 ? `（${s}）` : s;
 }
 
-/** short human description of filters, e.g. "類別 是 工作" */
-export function describeFilters(db: Database, filters: Filter[]): string {
-  return filters.map((f) => {
-    const p = db.properties.find((x) => x.id === f.propId);
-    if (!p) return '';
-    const op = opsFor(p.type).find((o) => o.op === f.op);
-    let val = f.value ?? '';
-    if ((p.type === 'select' || p.type === 'status' || p.type === 'multi_select') && f.value) val = p.options?.find((o) => o.id === f.value)?.name || '';
-    return `${p.name} ${op?.label || ''}${op?.noValue ? '' : ' ' + val}`.trim();
-  }).filter(Boolean).join('、');
+/** short human description of filters, e.g. "類別 是 工作" or "類別 是 工作 或 類別 是 個人" */
+export function describeFilters(db: Database, set: FilterSet): string {
+  return describeList(db, set.filters, set.filterMode, !usesOr(set.filters, set.filterMode), false);
 }
 
-export function defaultsFromFilters(db: Database, view: Pick<View, 'filters'>): Record<string, any> {
+/** one top-level entry of a filter list, worded like describeFilters (a group comes in brackets) */
+export function describeFilterItem(db: Database, set: FilterSet, item: FilterItem): string {
+  return describeList(db, [item], 'and', !usesOr(set.filters, set.filterMode), false);
+}
+
+/** values a new row gets so it shows up under the filters: each 且 condition, and the first 或 choice that can be filled in */
+export function defaultsFromFilters(db: Database, set: FilterSet): Record<string, any> {
+  return defaultsOf(db, set.filters, set.filterMode);
+}
+
+function defaultsOf(db: Database, items: FilterItem[], mode: FilterMode | undefined): Record<string, any> {
+  const each = items.map((it) => (isGroup(it) ? defaultsOf(db, it.filters, it.mode) : conditionDefault(db, it)));
+  if (mode === 'or') return each.find((d) => Object.keys(d).length > 0) || {};
   const out: Record<string, any> = {};
-  view.filters.forEach((f) => {
-    const prop = db.properties.find((p) => p.id === f.propId);
-    if (!prop || prop.type === 'title') return;
-    if ((prop.type === 'select' || prop.type === 'status') && f.op === 'is' && f.value) out[prop.id] = f.value;
-    if (prop.type === 'multi_select' && f.op === 'has' && f.value) out[prop.id] = [f.value];
-    if (prop.type === 'checkbox') out[prop.id] = f.op === 'checked';
-    if (prop.type === 'date' && f.op === 'is' && f.value) out[prop.id] = f.value;
-  });
+  // 標籤 包含 A 且 標籤 包含 B → both tags
+  each.forEach((d) => Object.entries(d).forEach(([k, v]) => { out[k] = Array.isArray(v) && Array.isArray(out[k]) ? [...new Set([...out[k], ...v])] : v; }));
   return out;
+}
+
+function conditionDefault(db: Database, f: Filter): Record<string, any> {
+  const prop = db.properties.find((p) => p.id === f.propId);
+  if (!prop || prop.type === 'title') return {};
+  const op = opOf(f, prop);
+  if (!isSet(f, prop, op)) return {};
+  if ((prop.type === 'select' || prop.type === 'status') && op === 'is') return { [prop.id]: f.value };
+  if (prop.type === 'multi_select' && op === 'has') return { [prop.id]: [f.value] };
+  if (prop.type === 'checkbox') return { [prop.id]: op === 'checked' };
+  if (prop.type === 'date' && op === 'is') return { [prop.id]: f.value };
+  return {};
+}
+
+/** the filter list without conditions on one property (a group left empty goes too) */
+export function filtersWithoutProp(items: FilterItem[], propId: string): FilterItem[] {
+  return items.flatMap((it): FilterItem[] => {
+    if (!isGroup(it)) return it.propId === propId ? [] : [it];
+    const filters = filtersWithoutProp(it.filters, propId);
+    return filters.length ? [{ ...it, filters }] : [];
+  });
+}
+
+/** every property a filter list mentions */
+export function filterPropIds(items: FilterItem[]): string[] {
+  return items.flatMap((it) => (isGroup(it) ? filterPropIds(it.filters) : [it.propId]));
+}
+
+/** store an edited filter set on a view or source (inside an update) */
+export function setFilters(target: FilterSet, next: FilterSet) {
+  target.filters = next.filters;
+  if (next.filterMode === 'or') target.filterMode = 'or';
+  else delete target.filterMode;
 }
 
 export const CALCS: Record<string, { label: string; types?: PropType[] }> = {

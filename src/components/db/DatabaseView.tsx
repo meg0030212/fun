@@ -6,7 +6,7 @@ import { openPeek } from '../../ui';
 import { uid } from '../../utils';
 import { Icon } from '../Icons';
 import { Popover, MenuItem, MenuSep, MenuHeader, Toggle } from '../Popover';
-import { defaultsFromFilters, opsFor, processRows } from './dbutils';
+import { defaultsFromFilters, describeFilterItem, isGroup, opOf, opsFor, processRows, setFilters } from './dbutils';
 import { PropIcon, Chip } from './Property';
 import { FilterRows } from './FilterEditor';
 import { ImeInput } from '../../ime';
@@ -126,6 +126,29 @@ export function DatabaseView({ dbId, inline }: { dbId: string; inline?: boolean 
 }
 
 function FilterChips({ db, view, onOpen }: { db: Database; view: View; onOpen: (k: 'filter' | 'sort', a: HTMLElement) => void }) {
+  const openFilters = (e: React.MouseEvent<HTMLElement>) => onOpen('filter', e.currentTarget);
+  const chips = view.filters.map((f) => {
+    if (isGroup(f)) {
+      const text = describeFilterItem(db, view, f) || '條件群組';
+      return (
+        <button key={f.id} className="fchip" title={text} onClick={openFilters}>
+          <Icon.filter size={12} /> <span className="fchip-text">{text}</span>
+          <Icon.chevronDown size={11} />
+        </button>
+      );
+    }
+    const p = db.properties.find((x) => x.id === f.propId);
+    if (!p) return null;
+    const op = opsFor(p.type).find((o) => o.op === opOf(f, p));
+    let val = f.value ?? '';
+    if ((p.type === 'select' || p.type === 'status' || p.type === 'multi_select') && f.value) val = p.options?.find((o) => o.id === f.value)?.name || '';
+    return (
+      <button key={f.id} className="fchip" onClick={openFilters}>
+        <PropIcon type={p.type} size={12} /> {p.name}: {op?.label} {op?.noValue ? '' : val}
+        <Icon.chevronDown size={11} />
+      </button>
+    );
+  }).filter((c): c is JSX.Element => !!c);
   return (
     <div className="filter-chips">
       {view.sorts.length > 0 && (
@@ -134,29 +157,22 @@ function FilterChips({ db, view, onOpen }: { db: Database; view: View; onOpen: (
           <Icon.chevronDown size={11} />
         </button>
       )}
-      {view.sorts.length > 0 && view.filters.length > 0 && <span className="fchip-sep" />}
-      {view.filters.map((f) => {
-        const p = db.properties.find((x) => x.id === f.propId);
-        if (!p) return null;
-        const op = opsFor(p.type).find((o) => o.op === f.op);
-        let val = f.value ?? '';
-        if ((p.type === 'select' || p.type === 'status' || p.type === 'multi_select') && f.value) val = p.options?.find((o) => o.id === f.value)?.name || '';
-        return (
-          <button key={f.id} className="fchip" onClick={(e) => onOpen('filter', e.currentTarget)}>
-            <PropIcon type={p.type} size={12} /> {p.name}: {op?.label} {op?.noValue ? '' : val}
-            <Icon.chevronDown size={11} />
-          </button>
-        );
-      })}
-      <button className="fchip ghost" onClick={(e) => onOpen('filter', e.currentTarget)}><Icon.plus size={12} /> 新增篩選</button>
+      {view.sorts.length > 0 && chips.length > 0 && <span className="fchip-sep" />}
+      {chips.map((c, i) => (
+        <React.Fragment key={c.key}>
+          {i > 0 && view.filterMode === 'or' && <span className="fchip-word">或</span>}
+          {c}
+        </React.Fragment>
+      ))}
+      <button className="fchip ghost" onClick={openFilters}><Icon.plus size={12} /> 新增篩選</button>
     </div>
   );
 }
 
 function FilterPopover({ db, view, anchor, onClose }: { db: Database; view: View; anchor: HTMLElement; onClose: () => void }) {
   return (
-    <Popover anchor={anchor} onClose={onClose} width={520}>
-      <FilterRows db={db} filters={view.filters} onChange={(next) => updateView(db.id, view.id, (v) => { v.filters = next as any; })} />
+    <Popover anchor={anchor} onClose={onClose} width={540}>
+      <FilterRows db={db} value={view} onChange={(next) => updateView(db.id, view.id, (v) => { setFilters(v, next); })} />
     </Popover>
   );
 }

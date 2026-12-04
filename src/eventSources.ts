@@ -3,7 +3,7 @@
 import type { Database, Page, PlannerSource, Property, SelectOption } from './types';
 import { addRow, getState, makeProp, updateDb } from './store';
 import { DateVal, daysCovered, hasTime, datePart, parseDateValue, timePart, toDate } from './dates';
-import { defaultsFromFilters, filterRows } from './components/db/dbutils';
+import { defaultsFromFilters, filterPropIds, filterRows } from './components/db/dbutils';
 import { COLORS, uid } from './utils';
 
 export type Source = PlannerSource;
@@ -33,7 +33,7 @@ export function sourceTagProp(db: Database | undefined, src: Source): Property |
   if (!db || src.tagProp === 'none') return undefined;
   const chosen = db.properties.find((p) => p.id === src.tagProp && isTagType(p));
   if (chosen) return chosen;
-  const fixed = new Set(src.filters.map((f) => f.propId));
+  const fixed = new Set(filterPropIds(src.filters));
   const free = db.properties.filter((p) => isTagType(p) && !fixed.has(p.id));
   // only a field that sounds like tags / people is picked by itself (not e.g. 優先順序); others are chosen in the source settings
   return free.find((p) => /標籤|标签|tag|label|人員|人员|成員|成员|對象|对象|學長|学长|學姊|學姐|負責|负责|people|person|who/i.test(p.name));
@@ -79,7 +79,7 @@ export function addTaggedRow(src: Source, day: string, optId: string, span?: [st
   const opt = tp.options?.find((o) => o.id === optId);
   const value = span ? `${day}T${span[0]}/${day}T${span[1]}` : day;
   return addRow(db.id, {
-    ...defaultsFromFilters(db, { filters: src.filters }),
+    ...defaultsFromFilters(db, src),
     [prop.id]: value,
     [tp.id]: tp.type === 'multi_select' ? [optId] : optId,
   }, opt?.name || '');
@@ -104,7 +104,7 @@ export function collectEvents(
     const prop = sourceDateProp(db, src);
     if (!db || !prop) return;
     const tp = sourceTagProp(db, src);
-    const rows = rowsOf?.(src) ?? filterRows(Object.values(pages).filter((r) => r.rowOf === db.id && !r.trashed), db, src.filters);
+    const rows = rowsOf?.(src) ?? filterRows(Object.values(pages).filter((r) => r.rowOf === db.id && !r.trashed), db, src);
     rows.forEach((r) => {
       if (seen.has(r.id)) return; // the same row can match two sources of one database
       const d = parseDateValue(r.props?.[prop.id]);

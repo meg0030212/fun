@@ -111,7 +111,7 @@ export function PlannerView({ page, readOnly }: { page: Page; readOnly: boolean 
                 onClick={() => updateSource(page.id, s.id, (x) => { x.hidden = !x.hidden; })}>{!s.hidden && <Icon.check size={11} />}</button>
               <button className="pl-src-name" title="設定篩選、顏色" onClick={(e) => canEdit && setSrcEdit({ id: s.id, anchor: e.currentTarget })}>
                 {sourceName(s)}
-                {s.filters.length > 0 && <span className="pl-src-filter"><Icon.filter size={11} /> {dbs[s.dbId] ? describeFilters(dbs[s.dbId], s.filters) || '篩選' : '篩選'}</span>}
+                {s.filters.length > 0 && <span className="pl-src-filter"><Icon.filter size={11} /> {dbs[s.dbId] ? describeFilters(dbs[s.dbId], s) || '篩選' : '篩選'}</span>}
               </button>
             </div>
           ))}
