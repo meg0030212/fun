@@ -8,7 +8,7 @@ import { Popover, MenuItem, MenuSep, MenuHeader, Anchor, Toggle } from '../Popov
 import { askConfirm, setUI } from '../../ui';
 import { ImeInput, isImeKey } from '../../ime';
 import { Icon } from '../Icons';
-import { displayText, formatNumber, getValue, PROP_TYPES, propTypeLabel } from './dbutils';
+import { displayText, filtersWithoutProp, formatNumber, getValue, PROP_TYPES, propTypeLabel } from './dbutils';
 import { formulaValue } from '../../formula';
 
 export function PropIcon({ type, size = 14 }: { type: PropType; size?: number }) {
@@ -596,7 +596,7 @@ export function PropertyMenu({ db, view, prop, anchor, onClose }: { db: Database
             updateDb(db.id, (d) => {
               d.properties = d.properties.filter((x) => x.id !== prop.id);
               d.views.forEach((v) => {
-                v.filters = v.filters.filter((f) => f.propId !== prop.id);
+                v.filters = filtersWithoutProp(v.filters, prop.id);
                 v.sorts = v.sorts.filter((f) => f.propId !== prop.id);
                 if (v.groupBy === prop.id) v.groupBy = undefined;
                 if (v.dateProp === prop.id) v.dateProp = undefined;

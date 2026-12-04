@@ -100,7 +100,7 @@ function PlannerPicker({ req }: { req: PlannerPick }) {
               <span className="muted small">已連結資料：</span>
               {sel.sources.map((s) => (
                 <span key={s.id} className="pl-tpl-src"><span className="pl-src-dot" style={{ background: `var(--c-${s.color})` }} />
-                  {s.name || dbTitle(s.dbId)}{s.filters.length > 0 && dbs[s.dbId] ? `（${describeFilters(dbs[s.dbId], s.filters)}）` : ''}</span>
+                  {s.name || dbTitle(s.dbId)}{s.filters.length > 0 && dbs[s.dbId] ? `（${describeFilters(dbs[s.dbId], s)}）` : ''}</span>
               ))}
             </div>
           )}

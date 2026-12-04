@@ -467,6 +467,7 @@ span.bg-gray, span.bg-brown, span.bg-orange, span.bg-yellow, span.bg-green, span
 .popover {
   position: fixed; z-index: 1000; background: var(--bg-popover); border-radius: 8px; box-shadow: var(--shadow);
   max-height: 70vh; overflow-y: auto; padding: 6px 0; font-size: 14px; color: var(--text);
+  max-width: calc(100vw - 16px); /* wide popovers fit on a phone instead of running off the screen */
 }
 .menu-item {
   display: flex; align-items: center; gap: 8px; min-height: 30px; margin: 0 4px; padding: 0 8px; border-radius: 6px; cursor: pointer; user-select: none;
@@ -955,7 +956,29 @@ body.grid-selecting, body.grid-selecting * { user-select: none !important; curso
 .fchip-sep { width: 1px; height: 18px; background: var(--border-strong); }
 .fs-pop { padding: 6px 10px; }
 .fs-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
-.fs-where { width: 34px; font-size: 13px; color: var(--text-2); }
+.fs-where { width: 50px; flex: none; display: flex; align-items: center; min-height: 28px; font-size: 13px; color: var(--text-2); }
+.fs-where .select-sm { width: 100%; padding: 0 2px 0 7px; color: var(--text); }
+.fs-word { padding-left: 8px; color: var(--text-3); cursor: default; }
+/* a bracketed group of conditions with its own 且／或 */
+.fs-group-row { align-items: flex-start; }
+.fs-group-row > .fs-where, .fs-group-row > .btn-icon { margin-top: 6px; }
+.fs-group { flex: 1; min-width: 0; padding: 2px 8px 4px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-hover); }
+.fs-group-add { margin-left: -4px; color: var(--text-2); }
+.fs-adds { display: flex; flex-wrap: wrap; gap: 2px; }
+.fs-hint { margin-top: 4px; padding: 0 4px; font-size: 12px; color: var(--text-3); }
+.fchip-word { font-size: 12px; color: var(--text-3); }
+.fchip-text { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-row > .select-sm { min-width: 0; }
+@media (max-width: 600px) {
+  .fs-row { gap: 4px; }
+  .fs-group { padding: 2px 5px 4px; }
+  /* on a phone a group takes the full width, under its 且／或 */
+  .fs-group-row { flex-wrap: wrap; }
+  .fs-group-row > .fs-group { order: 3; flex-basis: 100%; }
+  .fs-group-row > .btn-icon { margin-left: auto; }
+  .fs-group-row > .fs-where, .fs-group-row > .btn-icon { margin-top: 0; }
+  .fchip-text { max-width: 220px; }
+}
 .fs-actions { display: flex; justify-content: space-between; margin-top: 6px; }
 .db-body { padding-top: 2px; }
 .db-empty { text-align: center; padding: 32px 16px; color: var(--text-2); border: 1px dashed var(--border-strong); border-radius: 6px; margin-top: 8px; }

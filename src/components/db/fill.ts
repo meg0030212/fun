@@ -1,5 +1,5 @@
 /* Excel-style fill: copy one cell's value into neighbouring rows, creating rows past the end. */
-import type { Database, Page, Property } from '../../types';
+import type { Database, FilterSet, Page, Property } from '../../types';
 import { getState, makePage, newBlock, update } from '../../store';
 import { moveDate, parseDateValue, serializeDate, toDate, toLocalIso, hasTime } from '../../dates';
 import { defaultsFromFilters } from './dbutils';
@@ -33,7 +33,7 @@ export function canFill(prop: Property) { return !readOnlyTypes.has(prop.type); 
  * fill the value of `source` (row) for `prop` into `targets` (existing rows, in order away from the
  * source) and into `extra` brand-new rows appended after them.
  */
-export function applyFill(db: Database, prop: Property, source: Page, targets: Page[], dir: 1 | -1, extra: number, copyOnly: boolean, filters: { filters: any[] }) {
+export function applyFill(db: Database, prop: Property, source: Page, targets: Page[], dir: 1 | -1, extra: number, copyOnly: boolean, filters: FilterSet) {
   const value = prop.type === 'title' ? source.title : source.props?.[prop.id];
   const rowsOfDb = Object.values(getState().pages).filter((p) => p.rowOf === db.id);
   let sort = rowsOfDb.length ? Math.max(...rowsOfDb.map((r) => r.sort)) + 1 : 0;
@@ -148,7 +148,7 @@ export function seriesFrom(prop: Property, vals: any[], t: number, copyOnly: boo
 export interface FillRect { r0: number; r1: number; c0: number; c1: number; to: number }
 
 /** fill rows above/below the selected block (and create rows past the end), one undo step */
-export function applyFillRange(db: Database, props: Property[], rows: Page[], f: FillRect, copyOnly: boolean, filters: { filters: any[] }) {
+export function applyFillRange(db: Database, props: Property[], rows: Page[], f: FillRect, copyOnly: boolean, filters: FilterSet) {
   if (f.to >= f.r0 && f.to <= f.r1) return;
   const cols = props.slice(f.c0, f.c1 + 1).filter(canFill);
   const src = (prop: Property) => rows.slice(f.r0, f.r1 + 1).map((r) => cellValue(r, prop));

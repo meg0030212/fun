@@ -99,6 +99,26 @@ export interface Filter {
   value?: any;
 }
 
+/** how conditions next to each other combine: 且 (every one must match) or 或 (any one is enough) */
+export type FilterMode = 'and' | 'or';
+
+/** conditions in brackets with their own 且／或, e.g. （類別 是 工作 或 類別 是 個人） */
+export interface FilterGroup {
+  id: string;
+  /** default 'and' */
+  mode?: FilterMode;
+  filters: FilterItem[];
+}
+
+export type FilterItem = Filter | FilterGroup;
+
+/** a filter list and how its top level combines; views and linked sources both carry one */
+export interface FilterSet {
+  filters: FilterItem[];
+  /** default 'and' (older data has none) */
+  filterMode?: FilterMode;
+}
+
 export interface SortRule {
   propId: string;
   dir: 'asc' | 'desc';
@@ -108,7 +128,8 @@ export interface View {
   id: string;
   name: string;
   type: ViewType;
-  filters: Filter[];
+  filters: FilterItem[];
+  filterMode?: FilterMode;
   sorts: SortRule[];
   groupBy?: string;
   dateProp?: string;
@@ -233,7 +254,8 @@ export interface PlannerSource {
   dbId: string;
   name?: string;
   color: string;
-  filters: Filter[];
+  filters: FilterItem[];
+  filterMode?: FilterMode;
   /** date property to place rows by (default: first date property) */
   dateProp?: string;
   /** select / multi-select property used as tags (colours the events, quick-add on the calendar); 'none' = off */
