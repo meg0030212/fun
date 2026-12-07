@@ -15,6 +15,8 @@ export interface UIState {
   toast: string | null;
   confirm: { message: string; action: string; resolve: (ok: boolean) => void } | null;
   password: PasswordRequest | null;
+  /** Google client ID from a phone link (see sync/link.ts): offer to join that sync */
+  join: string | null;
 }
 
 export interface PasswordRequest {
@@ -28,12 +30,13 @@ export interface PasswordRequest {
   resolve: (pw: string | null) => void;
 }
 
-let ui: UIState = { route: parseHash(), peek: null, search: false, settings: false, trash: false, templates: false, importer: false, formulaEdit: null, plannerPick: null, comments: false, toast: null, confirm: null, password: null };
+let ui: UIState = { route: parseHash(), peek: null, search: false, settings: false, trash: false, templates: false, importer: false, formulaEdit: null, plannerPick: null, comments: false, toast: null, confirm: null, password: null, join: null };
 const ls = new Set<() => void>();
 
 function parseHash(): string {
   const h = window.location.hash.replace(/^#\/?/, '');
   if (h.startsWith('p-')) return decodeURIComponent(h.slice(2));
+  if (h.startsWith('sync=')) return 'home'; // a phone link, read and removed at startup
   return decodeURIComponent(h.split('?')[0]) || 'home';
 }
 

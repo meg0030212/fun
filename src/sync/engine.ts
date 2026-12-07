@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { applyRemoteState, getState, subscribe } from '../store';
+import { applyRemoteState, getState, markPristine, subscribe } from '../store';
 import { differs, isPayload, mergeStates, SyncPayload, toPayload } from './merge';
 import { DriveProvider } from './drive';
 import { FileProvider, loadHandle, pickFile, saveHandle } from './fileSync';
@@ -158,15 +158,59 @@ function attach(p: Provider) {
 
 /* ---------- public actions (call from click handlers) ---------- */
 
-export async function connectDrive(clientId: string) {
+export const CLIENT_ID_RE = /^[\w.-]+\.apps\.googleusercontent\.com$/;
+
+/** a Google sign-in made ready before the tap on 連線 (see prepareDrive) */
+let prepared: DriveProvider | null = null;
+
+/** the Drive connection to sign in with: the one in use, or a prepared one for this client ID */
+function driveFor(id: string): DriveProvider {
+  if (provider instanceof DriveProvider && provider.clientId === id) return provider;
+  if (!prepared || prepared.clientId !== id) prepared = new DriveProvider(id, cfg.clientId === id ? cfg.fileId ?? null : null);
+  return prepared;
+}
+
+/**
+ * Load Google's sign-in for this client ID ahead of the tap on 連線: phones (Safari above all) only open
+ * Google's window when it opens directly inside the tap, not after waiting for a download.
+ * Resolves false when the client ID is malformed or Google's script cannot be loaded.
+ */
+export function prepareDrive(clientId: string): Promise<boolean> {
   const id = clientId.trim();
-  if (!/\.apps\.googleusercontent\.com$/.test(id)) throw new Error('用戶端 ID 格式不正確，應以 .apps.googleusercontent.com 結尾。');
+  return CLIENT_ID_RE.test(id) ? driveFor(id).prepare() : Promise.resolve(false);
+}
+
+/** keep a client ID from a phone link for the settings field, without connecting (the user chose 稍後再說) */
+export function rememberClientId(clientId: string) {
+  if (cfg.kind || cfg.clientId === clientId || !CLIENT_ID_RE.test(clientId)) return;
+  cfg = { kind: null, clientId };
+  saveCfg();
+  setStatus({ clientId });
+}
+
+export interface ConnectOptions {
+  /** joining from another device: the workspace file must already be in this Google account */
+  join?: boolean;
+  /** drop what this device has and take the cloud workspace as it is */
+  replaceLocal?: boolean;
+  /** let the user pick another Google account */
+  chooseAccount?: boolean;
+}
+
+/** call from a click: Google's window has to open inside it */
+export async function connectDrive(clientId: string, opts: ConnectOptions = {}) {
+  const id = clientId.trim();
+  if (!CLIENT_ID_RE.test(id)) throw new Error('用戶端 ID 格式不正確，應以 .apps.googleusercontent.com 結尾。');
+  const p = driveFor(id);
+  await p.authorize(opts.chooseAccount ? 'select_account' : ''); // nothing may be awaited before this
+  // signed in with another account than the computer's: say so, rather than starting a second, empty workspace
+  if (opts.join && !(await p.findExisting())) throw Object.assign(new Error('這個 Google 帳號裡沒有 Lumen 的同步檔案。'), { noFile: true });
   if (cfg.clientId !== id) { cfg.fileId = null; cfg.version = null; }
   cfg.clientId = id;
-  const p = new DriveProvider(id, cfg.fileId ?? null);
-  await p.authorize('');
+  if (prepared === p) prepared = null;
+  if (opts.replaceLocal) markPristine();
   attach(p);
-  dirty = true;
+  dirty = !opts.replaceLocal;
   await syncNow();
 }
 
@@ -250,8 +294,15 @@ export async function disconnect() {
 
 export async function initSync() {
   cryptoKey = await loadSavedKey();
+  // upload only when something that is synced changed: opening a page or the sidebar is not worth an upload
+  // (that matters on a phone's mobile data)
+  let seen = getState();
   subscribe(() => {
-    if (applying || !provider) return;
+    const s = getState();
+    const changed = s.pages !== seen.pages || s.dbs !== seen.dbs || s.deleted !== seen.deleted
+      || s.plannerTemplates !== seen.plannerTemplates || s.settings.workspaceName !== seen.settings.workspaceName;
+    seen = s;
+    if (!changed || applying || !provider) return;
     dirty = true;
     scheduleSync();
   });
@@ -262,7 +313,10 @@ export async function initSync() {
   // renewed during a user action. Use clicks to renew them quietly — well before a Google
   // sign-in runs out, and again later if an attempt was blocked or cancelled.
   let lastTry = 0;
-  const onGesture = () => {
+  const onGesture = (e: PointerEvent) => {
+    // only mouse presses count as a user action at this point (a finger counts once it lifts), and a Google
+    // window popping up in the middle of a tap would be confusing on a phone: phones use the 重新連線 bar instead
+    if (e.pointerType !== 'mouse') return;
     if (!provider || Date.now() - lastTry < 20_000) return;
     const due = provider instanceof DriveProvider ? !provider.tokenValid(15 * 60_000) : provider.needsAuth();
     if (!due) return;
