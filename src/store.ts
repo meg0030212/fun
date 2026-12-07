@@ -117,6 +117,15 @@ export function applyRemoteState(s: State) {
   scheduleSave();
 }
 
+/** treat the workspace as untouched example content: the next sync replaces it with the cloud copy
+    (editing a page or database before that clears the mark again) */
+export function markPristine() {
+  if (state.pristine) return;
+  state = { ...state, pristine: true };
+  emit();
+  scheduleSave();
+}
+
 export function replaceState(s: State) {
   checkpoint();
   state = s;

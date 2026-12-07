@@ -7,6 +7,9 @@ const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 const TOKEN_KEY = 'lumen-drive-token';
 
+/** '' signs in quietly when the account already allowed Lumen; 'select_account' lets the user pick another account */
+export type SignInPrompt = '' | 'consent' | 'select_account';
+
 declare global {
   interface Window { google?: any }
 }
@@ -33,10 +36,11 @@ export class DriveProvider implements Provider {
   private expiresAt = 0;
   private client: any = null;
   private pending: { res: (t: string) => void; rej: (e: Error) => void }[] = [];
+  private requestedAt = 0;
   fileId: string | null;
   email = '';
 
-  constructor(private clientId: string, fileId: string | null) {
+  constructor(readonly clientId: string, fileId: string | null) {
     this.fileId = fileId;
     try {
       const t = JSON.parse(localStorage.getItem(TOKEN_KEY) || 'null');
@@ -52,7 +56,11 @@ export class DriveProvider implements Provider {
       scope: SCOPE,
       callback: (r: any) => {
         const waiters = this.pending.splice(0);
-        if (r.error) { waiters.forEach((w) => w.rej(new Error(r.error_description || r.error))); return; }
+        if (r.error) {
+          const msg = r.error === 'access_denied' ? '沒有取得 Google 雲端硬碟的存取權限' : (r.error_description || r.error);
+          waiters.forEach((w) => w.rej(Object.assign(new Error(msg), { signIn: r.error })));
+          return;
+        }
         this.token = r.access_token;
         this.expiresAt = Date.now() + (Number(r.expires_in) || 3600) * 1000;
         try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ token: this.token, expiresAt: this.expiresAt, clientId: this.clientId })); } catch { /* ignore */ }
@@ -60,24 +68,31 @@ export class DriveProvider implements Provider {
       },
       error_callback: (e: any) => {
         const waiters = this.pending.splice(0);
-        waiters.forEach((w) => w.rej(new Error(e?.type === 'popup_closed' ? '登入視窗已關閉' : e?.type === 'popup_failed_to_open' ? '登入視窗被瀏覽器封鎖，請允許彈出視窗' : (e?.message || '登入失敗'))));
+        const msg = e?.type === 'popup_closed' ? '登入視窗已關閉' : e?.type === 'popup_failed_to_open' ? '登入視窗被瀏覽器封鎖，請允許彈出視窗' : (e?.message || '登入失敗');
+        waiters.forEach((w) => w.rej(Object.assign(new Error(msg), { signIn: e?.type || 'error' })));
       },
     });
   }
 
   /** load Google's sign-in script ahead of time, so a later click can open its window synchronously
       (Safari and some popup blockers only allow windows opened directly inside the click) */
-  async prepare() { try { await this.ensureClient(); } catch { /* offline: tried again on the next click */ } }
+  async prepare(): Promise<boolean> {
+    try { await this.ensureClient(); return true; } catch { return false; /* offline: tried again on the next click */ }
+  }
 
-  private request(prompt: '' | 'consent'): Promise<string> {
+  private request(prompt: SignInPrompt): Promise<string> {
     return new Promise<string>((res, rej) => {
+      // a window is already open for this tap (e.g. the click renewal and a 重新連線 button): wait for it instead of opening another
+      const inFlight = this.pending.length > 0 && Date.now() - this.requestedAt < 3000;
       this.pending.push({ res, rej });
+      if (inFlight) return;
+      this.requestedAt = Date.now();
       try { this.client.requestAccessToken({ prompt }); } catch (e: any) { this.pending.splice(0).forEach((w) => w.rej(e)); }
     });
   }
 
   /** must be called from a user click the first time (opens Google's popup) */
-  async authorize(prompt: '' | 'consent' = ''): Promise<void> {
+  async authorize(prompt: SignInPrompt = ''): Promise<void> {
     if (this.client) { await this.request(prompt); return; } // no await before the window opens
     await this.ensureClient();
     await this.request(prompt);
@@ -107,6 +122,12 @@ export class DriveProvider implements Provider {
       throw new Error(msg);
     }
     return r;
+  }
+
+  /** whether this Google account already has a Lumen workspace file */
+  async findExisting(): Promise<boolean> {
+    if (!this.fileId) this.fileId = await this.findFile();
+    return !!this.fileId;
   }
 
   private async findFile(): Promise<string | null> {

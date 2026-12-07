@@ -7,7 +7,7 @@ import { Topbar } from './components/Topbar';
 import { PageView } from './components/PageView';
 import { CommentsPanel, ConfirmDialog, Home, PeekModal, SearchModal, SettingsModal, TemplatesModal, Toast } from './components/Panels';
 import { FormatToolbar } from './components/FormatToolbar';
-import { PasswordDialog } from './components/SyncPanel';
+import { JoinSyncModal, PasswordDialog, SyncBanner } from './components/SyncPanel';
 import { ImportModal } from './components/ImportModal';
 import { FormulaEditorHost } from './components/FormulaEditor';
 import { PlannerPickerHost } from './components/planner/PlannerPicker';
@@ -37,6 +37,7 @@ export default function App() {
   const templates = useUI((u) => u.templates);
   const importer = useUI((u) => u.importer);
   const comments = useUI((u) => u.comments);
+  const join = useUI((u) => u.join);
   const sidebarOpen = useStore((s) => s.settings.sidebarOpen);
   const page = useStore((s) => s.pages[route]);
 
@@ -94,6 +95,7 @@ export default function App() {
       {sidebarOpen && <div className="sb-backdrop" onClick={() => updateSettings({ sidebarOpen: false })} />}
       <main className="main">
         <Topbar />
+        <SyncBanner />
         <div className="main-row">
           <div className="page-scroller" key={route}>
             {route === 'home' ? <Home /> : <PageView pageId={route} />}
@@ -106,6 +108,7 @@ export default function App() {
       {settings && <SettingsModal />}
       {templates && <TemplatesModal />}
       {importer && <ImportModal />}
+      {join && <JoinSyncModal clientId={join} />}
       <FormulaEditorHost />
       <PlannerPickerHost />
       <FormatToolbar />
