@@ -163,15 +163,25 @@ export function AnnotationBlock({ block, pageId, readOnly, update }: Props) {
 
   const pages = doc.base.length;
   const meta = (doc.kind === 'pdf' ? `PDF · ${pages} 頁${doc.pages && doc.pages > pages ? `（共 ${doc.pages} 頁）` : ''}` : '圖片') + ` · ${size}`;
+  // finished (or a read-only page): shown as a plain picture; full screen still lets you zoom around it
+  const done = readOnly || !!block.annotDone;
+  const still = done && !full;
+  const edit = () => { if (!readOnly) update({ annotDone: undefined }); };
+  const finish = () => { setFull(false); update({ annotDone: true }); };
 
   return (
-    <figure className={'blk-annot' + (full ? ' full' : '') + (dragOver ? ' drag' : '')} {...dropProps}>
+    <figure className={'blk-annot' + (full ? ' full' : '') + (still ? ' done' : '') + (dragOver ? ' drag' : '')} {...dropProps}>
       <div className="an-head">
         <span className="an-title"><AIcon.highlight size={15} /> 圖片標註</span>
         <span className="an-meta" title={doc.name || undefined}>{meta}</span>
         <span className="an-head-sp" />
         {busy && <span className="an-meta">{busy}</span>}
-        {!readOnly && (
+        {!readOnly && done && (
+          <button className="btn-ghost sm" onClick={edit} title="回到編輯，繼續畫標註（也可以在圖片上按兩下）">
+            <AIcon.pencil size={15} /> 編輯標註
+          </button>
+        )}
+        {!readOnly && !done && (
           <button className="btn-ghost sm" onClick={pick} disabled={!!busy} title="換一張圖片或 PDF，已畫的標註會保留">
             <AIcon.replace size={15} /> 更換底圖
           </button>
@@ -180,13 +190,20 @@ export function AnnotationBlock({ block, pageId, readOnly, update }: Props) {
         <button className="btn-ghost sm" onClick={() => setFull((f) => !f)} title={full ? '結束全螢幕（Esc）' : '全螢幕'}>
           {full ? <><AIcon.exitFull size={15} /> 結束全螢幕</> : <><AIcon.full size={15} /> 全螢幕</>}
         </button>
+        {!readOnly && !done && (
+          <button className="btn-primary sm an-done" onClick={finish} title="結束編輯，收起工具列，只留下標註好的圖片">
+            <AIcon.check size={15} /> 完成
+          </button>
+        )}
       </div>
-      <div className="an-frame" style={full ? undefined : { height: h }}>
-        <Annotator doc={doc} readOnly={readOnly} full={full} apiRef={api}
+      <div className="an-frame"
+        style={full ? undefined : still ? { aspectRatio: `${doc.w || 1000} / ${Math.max(1, doc.h)}`, maxWidth: doc.w || undefined } : { height: h }}>
+        <Annotator doc={doc} readOnly={done} full={full} still={still} apiRef={api}
+          onEdit={readOnly ? undefined : edit}
           onChange={(d) => update({ annot: d })}
           onExitFull={() => setFull(false)} />
       </div>
-      {!full && !readOnly && (
+      {!full && !done && (
         <div className="an-resize" title="拖曳調整高度，按兩下恢復預設高度" onPointerDown={startResize}
           onDoubleClick={() => { setH(DEFAULT_H); if (block.height) update({ height: undefined }); }} />
       )}

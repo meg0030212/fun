@@ -23,6 +23,10 @@ interface Props {
   doc: AnnotDoc;
   readOnly: boolean;
   full: boolean;
+  /** finished: a plain picture that fills the frame's width, no tools, no panning or zooming */
+  still?: boolean;
+  /** double-click on a still picture */
+  onEdit?: () => void;
   onChange: (doc: AnnotDoc) => void;
   onExitFull: () => void;
   apiRef: React.MutableRefObject<AnnotatorApi | null>;
@@ -126,7 +130,9 @@ const ShapeView = memo(function ShapeView({ s, dim }: { s: Shape; dim: boolean }
 
 /* ---------- the canvas ---------- */
 
-export function Annotator({ doc: docProp, readOnly, full, onChange, onExitFull, apiRef }: Props) {
+export function Annotator({ doc: docProp, readOnly, full, still = false, onEdit, onChange, onExitFull, apiRef }: Props) {
+  const stillRef = useRef(still);
+  stillRef.current = still;
   const [doc, setDocState] = useState(docProp);
   const docRef = useRef(doc);
   const setDoc = (d: AnnotDoc) => { docRef.current = d; setDocState(d); };
@@ -237,6 +243,12 @@ export function Annotator({ doc: docProp, readOnly, full, onChange, onExitFull, 
     if (!el || !el.clientWidth || !el.clientHeight) return;
     const W = el.clientWidth, H = el.clientHeight;
     const d = docRef.current;
+    if (stillRef.current) {
+      // the frame already has the picture's proportions
+      const z = clamp(W / (d.w || 1000), MIN_Z, MAX_Z);
+      setCam({ x: (W - (d.w || 1000) * z) / 2, y: 0, z });
+      return;
+    }
     const pad = 24;
     const dw = d.w || 1000, dh = Math.max(1, d.h);
     let z = (W - pad * 2) / dw;
@@ -260,7 +272,17 @@ export function Annotator({ doc: docProp, readOnly, full, onChange, onExitFull, 
   useLayoutEffect(() => {
     fitNow();
     if (full) rootRef.current?.focus({ preventScroll: true });
-  }, [full]); // eslint-disable-line
+  }, [full, still]); // eslint-disable-line
+
+  // leaving edit mode: drop the selection and any text being typed
+  useEffect(() => {
+    if (!still) return;
+    if (editingRef.current) finishEditing();
+    setSel([]);
+    setMarquee(null);
+    gesture.current = null;
+    if (rootRef.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  }, [still]); // eslint-disable-line
 
   useEffect(() => {
     const el = stageRef.current!;
@@ -268,7 +290,7 @@ export function Annotator({ doc: docProp, readOnly, full, onChange, onExitFull, 
     ro.observe(el);
     const onWheel = (e: WheelEvent) => {
       // until the canvas is clicked, the wheel scrolls the page as usual
-      if (!activeRef.current && !fullRef.current) return;
+      if (stillRef.current || (!activeRef.current && !fullRef.current)) return;
       e.preventDefault();
       const r = el.getBoundingClientRect();
       const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? r.height : 1;
@@ -401,6 +423,7 @@ export function Annotator({ doc: docProp, readOnly, full, onChange, onExitFull, 
   /* ---------- pointer ---------- */
 
   const onPointerDown = (e: React.PointerEvent) => {
+    if (still) return;
     const target = e.target as HTMLElement;
     if (editingRef.current && target.closest('.an-editing')) return; // placing the caret in the text being typed
     if (editingRef.current) finishEditing();
@@ -482,7 +505,7 @@ export function Annotator({ doc: docProp, readOnly, full, onChange, onExitFull, 
   const onPointerMove = (e: React.PointerEvent) => {
     const g = gesture.current;
     if (!g) {
-      if (readOnly || toolRef.current !== 'select' || spaceRef.current) { if (hoverCursor) setHoverCursor(''); return; }
+      if (readOnly || still || toolRef.current !== 'select' || spaceRef.current) { if (hoverCursor) setHoverCursor(''); return; }
       const h = handleAt(e.clientX, e.clientY);
       let cur = '';
       if (h) cur = h.handle === 'start' || h.handle === 'end' ? 'crosshair' : HANDLE_CURSOR[h.handle as Corner];
@@ -631,6 +654,7 @@ export function Annotator({ doc: docProp, readOnly, full, onChange, onExitFull, 
   };
 
   const onDoubleClick = (e: React.MouseEvent) => {
+    if (still) { onEdit?.(); return; }
     if (readOnly || toolRef.current !== 'select') return;
     const p = toDoc(e.clientX, e.clientY);
     const hit = pickShape(docRef.current.shapes, p.x, p.y, 6 / camRef.current.z, measured.current);
@@ -790,7 +814,7 @@ export function Annotator({ doc: docProp, readOnly, full, onChange, onExitFull, 
   const z = cam.z;
   const selShapes = doc.shapes.filter((s) => sel.includes(s.id));
   const group = selShapes.length ? styleGroup(selShapes[0].type) : styleGroup(tool);
-  const showPanel = !readOnly && (selShapes.length > 0 || styleGroup(tool) !== null);
+  const showPanel = !readOnly && !still && (selShapes.length > 0 || styleGroup(tool) !== null);
   const cur: Style = selShapes.length
     ? { color: selShapes[0].color, size: selShapes[0].size, fill: (selShapes.find((s) => s.type === 'rect' || s.type === 'ellipse') as BoxShape | undefined)?.fill ?? styles.draw.fill }
     : styles[group || 'draw'];
@@ -802,7 +826,7 @@ export function Annotator({ doc: docProp, readOnly, full, onChange, onExitFull, 
   const keepFocus = (e: React.SyntheticEvent) => e.preventDefault();
 
   return (
-    <div className={'an-root' + (active || full ? ' active' : '')} ref={rootRef} tabIndex={0}
+    <div className={'an-root' + (still ? ' still' : active || full ? ' active' : '')} ref={rootRef} tabIndex={still ? -1 : 0}
       onFocus={() => setActive(true)}
       onBlur={(e) => { if (!rootRef.current!.contains(e.relatedTarget as Node)) setActive(false); }}>
       <div
@@ -855,7 +879,7 @@ export function Annotator({ doc: docProp, readOnly, full, onChange, onExitFull, 
         </svg>
       </div>
 
-      {!readOnly && (
+      {!readOnly && !still && (
         <div className="an-toolbar" onPointerDown={keepFocus} onMouseDown={keepFocus}>
           {TOOLS.map((t) => (
             <button key={t.id} className={'an-tool' + (tool === t.id ? ' on' : '')} title={`${t.label}（${t.key}）`} aria-label={t.label}
@@ -899,7 +923,7 @@ export function Annotator({ doc: docProp, readOnly, full, onChange, onExitFull, 
         </div>
       )}
 
-      <div className="an-zoom" onPointerDown={keepFocus} onMouseDown={keepFocus}>
+      {!still && <div className="an-zoom" onPointerDown={keepFocus} onMouseDown={keepFocus}>
         {!readOnly && <>
           <button title="復原（Ctrl+Z）" aria-label="復原" disabled={!past.current.length} onClick={undo}><AIcon.undo size={16} /></button>
           <button title="重做（Ctrl+Shift+Z）" aria-label="重做" disabled={!future.current.length} onClick={redo}><AIcon.redo size={16} /></button>
@@ -909,7 +933,7 @@ export function Annotator({ doc: docProp, readOnly, full, onChange, onExitFull, 
         <button className="an-pct" title="縮放為 100%" onClick={() => zoomCenter(1 / camRef.current.z)}>{Math.round(z * 100)}%</button>
         <button title="放大（+）" aria-label="放大" onClick={() => zoomCenter(1.25)}><AIcon.plus size={16} /></button>
         <button title="符合畫面（Shift+1）" aria-label="符合畫面" onClick={fitNow}><AIcon.fit size={16} /></button>
-      </div>
+      </div>}
     </div>
   );
 }
