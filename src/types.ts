@@ -28,6 +28,8 @@ export interface Block {
   annot?: AnnotDoc;
   /** 圖片標註: canvas height in pixels */
   height?: number;
+  /** 圖片標註: editing finished, shown as a plain picture */
+  annotDone?: boolean;
 }
 
 export interface Comment {

@@ -9,6 +9,8 @@ const mk = (path: React.ReactNode) => ({ size = 18 }: P) => (
 );
 
 export const AIcon = {
+  check: mk(<path d="M4.5 10.5l3.5 3.5 7.5-8" />),
+  pencil: mk(<><path d="M13.5 3.5l3 3L7 16H4v-3z" /><path d="M11.5 5.5l3 3" /></>),
   select: mk(<path d="M5 3.2l10.2 6.3-4.6 1.3-2 4.4z" />),
   arrow: mk(<><path d="M4 16L15.5 4.5" /><path d="M9.5 4h6.5v6.5" /></>),
   rect: mk(<rect x="3" y="5" width="14" height="10" rx="1" />),

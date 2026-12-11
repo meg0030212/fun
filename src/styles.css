@@ -1518,6 +1518,18 @@ body.tbl-moving-row, body.tbl-moving-row * , body.tbl-moving-col, body.tbl-movin
 .blk-annot:hover .an-resize::after { opacity: .7; }
 .blk-annot > .caption { padding: 8px 10px 4px; }
 .blk-annot:hover .caption:empty:not(:focus) { display: block; }
+.an-head .an-done { margin-left: 4px; gap: 4px; }
+/* finished: a plain picture; the buttons float over its corner on hover */
+.blk-annot.done { border-color: transparent; background: none; }
+.blk-annot.done .an-head { position: absolute; top: 6px; right: 6px; z-index: 4; min-height: 0; padding: 2px; border: none; border-radius: 8px; background: var(--bg-popover); box-shadow: var(--shadow); opacity: 0; transition: opacity .15s; }
+.blk-annot.done:hover .an-head, .blk-annot.done .an-head:focus-within { opacity: 1; }
+.blk-annot.done .an-title, .blk-annot.done .an-meta, .blk-annot.done .an-head-sp { display: none; }
+.blk-annot.done .an-frame { border-radius: 4px; }
+.blk-annot.done .an-frame::after { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--border); pointer-events: none; }
+.blk-annot.done > .caption { padding: 6px 2px 2px; }
+/* touch screens can't hover: keep the buttons in a row above the picture instead of over it */
+@media (hover: none), (pointer: coarse) { .blk-annot.done .an-head { position: static; opacity: 1; justify-content: flex-end; padding: 0 0 2px; background: none; box-shadow: none; } }
+.an-root.still .an-stage { background: transparent; touch-action: auto; cursor: default; }
 .blk-annot.full { position: fixed; inset: 0; z-index: 800; margin: 0; border: none; border-radius: 0; display: flex; flex-direction: column; }
 .blk-annot.full .an-frame { flex: 1; min-height: 0; border-radius: 0; }
 
