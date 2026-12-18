@@ -209,10 +209,12 @@ export function TagBar({ ctx, brush, setBrush }: { ctx: TagCtx; brush: Brush | n
 }
 
 /** menu from a day / slot "+": add one of the tags there, or a detailed event */
-export function TagMenu({ ctx, day, slots, si, anchor, onClose, onOther }: {
+export function TagMenu({ ctx, day, slots, si, anchor, onClose, onOther, onRepeat }: {
   ctx: TagCtx; day: string; slots: Slot[]; si: number | null; anchor: HTMLElement; onClose: () => void;
   /** add a detailed event instead (opens its page) */
   onOther?: (day: string, span: [string, string] | null) => void;
+  /** add a recurring event starting on this day */
+  onRepeat?: (day: string, span: [string, string] | null) => void;
 }) {
   const { usable, target } = ctx;
   const [name, setName] = useState('');
@@ -244,6 +246,11 @@ export function TagMenu({ ctx, day, slots, si, anchor, onClose, onOther }: {
         {onOther && (
           <button className="menu-item pl-tagmenu-more" onClick={() => { onClose(); onOther(day, span); }}>
             <Icon.plus size={13} /> 其他行程（填寫詳細內容）
+          </button>
+        )}
+        {onRepeat && (
+          <button className="menu-item pl-tagmenu-more" onClick={() => { onClose(); onRepeat(day, span); }}>
+            <Icon.repeat size={13} /> 重複行程（每週、每天…一次新增）
           </button>
         )}
       </div>

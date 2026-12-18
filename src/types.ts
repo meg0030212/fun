@@ -63,6 +63,8 @@ export interface Page {
   dbId?: string; // full-page database
   planner?: Planner; // digital planner page
   rowOf?: string; // database row
+  /** rows added together as a recurring event (重複行程) share this id */
+  series?: string;
   props?: Record<string, any>;
   sort: number;
 }

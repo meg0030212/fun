@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { isImeKey } from '../ime';
+import { SeriesBar } from './RepeatEvents';
 import type { Page } from '../types';
 import { deletePageForever, getState, isTrashed, newBlock, patchPage, restorePage, setBlocks, useStore } from '../store';
 import { askConfirm, navigate, setUI, useUI } from '../ui';
@@ -139,6 +140,7 @@ export function PageView({ pageId, peek }: { pageId: string; peek?: boolean }) {
           }}
         />
         {page.rowOf && <RowProperties page={page} readOnly={readOnly} />}
+        {page.rowOf && page.series && <SeriesBar page={page} readOnly={readOnly} />}
         {!commentsOpen && page.comments.length > 0 && (
           <div className="comments-hint" onClick={() => setUI({ comments: true })}>
             <Icon.comment size={14} /> {page.comments.length} 則留言
