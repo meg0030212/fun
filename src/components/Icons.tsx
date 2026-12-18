@@ -37,6 +37,7 @@ export const Icon = {
   import: mk(<><path d="M10 3v9M6 8l4 4 4-4" /><path d="M4 14v2.5h12V14" /></>),
   export: mk(<><path d="M10 12V3M6 7l4-4 4 4" /><path d="M4 14v2.5h12V14" /></>),
   clock: mk(<><circle cx="10" cy="10" r="7" /><path d="M10 6v4l3 2" /></>),
+  repeat: mk(<><path d="M4 9V7.5A2.5 2.5 0 0 1 6.5 5H16" /><path d="M13.5 2.5L16 5l-2.5 2.5" /><path d="M16 11v1.5a2.5 2.5 0 0 1-2.5 2.5H4" /><path d="M6.5 17.5L4 15l2.5-2.5" /></>),
   check: mk(<path d="M4 10.5l4 4 8-9" />),
   x: mk(<path d="M5 5l10 10M15 5L5 15" />),
   table: mk(<><rect x="3" y="4" width="14" height="12" rx="1.5" /><path d="M3 8h14M3 12h14M8 8v8" /></>),

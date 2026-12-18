@@ -319,6 +319,7 @@ export function duplicatePage(id: string, newParent?: string | null): string | n
     copy.parentId = parentId;
     copy.rowOf = rowOf;
     copy.favorite = false;
+    if (p.id === id) delete copy.series; // a copied event is on its own
     copy.createdAt = copy.updatedAt = Date.now();
     copy.blocks = copy.blocks.map((b) => ({ ...b, id: uid() }));
     newPages.push(copy);

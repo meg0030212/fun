@@ -12,6 +12,7 @@ import {
 } from '../../eventSources';
 import { Brush, defaultSlots, SlotEditor, stampTag, TagBar, TagCtx, TagMenu } from '../TagTools';
 import { SourceEditor } from '../SourceEditor';
+import { RepeatInit, RepeatModal } from '../RepeatEvents';
 import { Icon } from '../Icons';
 import { Popover } from '../Popover';
 import { PageIcon } from '../EmojiPicker';
@@ -51,6 +52,7 @@ export function CalendarView({ db, view, rows, newRow }: VP) {
   const [srcEdit, setSrcEdit] = useState<{ id: string; anchor: HTMLElement } | null>(null);
   const [brush, setBrush] = useState<Brush | null>(null);
   const [menu, setMenu] = useState<{ day: string; si: number | null; anchor: HTMLElement } | null>(null);
+  const [repeat, setRepeat] = useState<RepeatInit | null>(null);
   const pages = useStore((s) => s.pages);
   const dbs = useStore((s) => s.dbs);
   const prop = db.properties.find((p) => p.id === view.dateProp);
@@ -223,6 +225,11 @@ export function CalendarView({ db, view, rows, newRow }: VP) {
       </div>
       <span className="spacer" />
       {noDate > 0 && <span className="muted small hide-sm" style={{ marginRight: 8 }}>{noDate} 筆未設定日期</span>}
+      {tagSources.length > 0 && (
+        <button className="btn-ghost sm" title="重複行程：一次新增每週、每天或每月固定的行程" onClick={() => setRepeat({ srcId: editable && !self.hidden ? 'self' : undefined })}>
+          <Icon.repeat size={14} /><span className="hide-sm">重複行程</span>
+        </button>
+      )}
       <button className="btn-ghost sm" title="行事曆設定：資料庫、時間、時段" onClick={(e) => setPop({ kind: 'settings', anchor: e.currentTarget })}><Icon.settings size={14} /><span className="hide-sm">設定</span></button>
       <div className="seg">
         <button className={mode === 'month' ? 'on' : ''} onClick={() => updateView(db.id, view.id, (v) => { v.calMode = 'month'; })}>月</button>
@@ -309,7 +316,9 @@ export function CalendarView({ db, view, rows, newRow }: VP) {
           filtersNote={editSrc.id === 'self' ? '這個資料庫自己的篩選，請用上方工具列的「篩選」。' : undefined} />
       )}
       {menu && <TagMenu ctx={ctx} day={menu.day} slots={slots} si={menu.si} anchor={menu.anchor} onClose={() => setMenu(null)}
-        onOther={editable ? (day, span) => addDetailed(day, span) : undefined} />}
+        onOther={editable ? (day, span) => addDetailed(day, span) : undefined}
+        onRepeat={(day, span) => setRepeat({ day, span, srcId: tagTarget?.id })} />}
+      {repeat && <RepeatModal sources={tagSources} slots={slots} init={repeat} onClose={() => setRepeat(null)} />}
     </>
   );
 

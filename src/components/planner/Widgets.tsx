@@ -7,6 +7,7 @@ import {
   collectEvents, createTagOption, eventColors, Ev, Slot, slotAddPair, slotIndexOf, sourceDateProp, sourceName, sourceTagProp, dbTitle,
 } from '../../eventSources';
 import { Brush, stampTag, TagBar, TagCtx, TagMenu } from '../TagTools';
+import { RepeatInit, RepeatModal } from '../RepeatEvents';
 import { DateVal, datePart, daysCovered, formatTime, hasTime, parseDateValue, timePart, toDate, toLocalIso } from '../../dates';
 import { addSource, slotsOf, updateEntry, updatePlanner, updateSource } from '../../planner';
 import { defaultsFromFilters, filterRows } from '../db/dbutils';
@@ -248,6 +249,7 @@ export function MonthWidget(p: WidgetProps) {
   const hasTags = usable.some((u) => u.tp?.options?.length);
   const [brush, setBrush] = useState<Brush | null>(null);
   const [menu, setMenu] = useState<{ day: string; si: number | null; anchor: HTMLElement } | null>(null);
+  const [repeat, setRepeat] = useState<RepeatInit | null>(null);
   // optional split of every day into slots such as 上午／下午／晚上
   const daySlots: Slot[] = p.w.opts?.slotMode === 'custom' ? (p.w.opts.slots || []) : [];
   const ns = daySlots.length;
@@ -357,7 +359,9 @@ export function MonthWidget(p: WidgetProps) {
         })}
       </div>
       {menu && <TagMenu ctx={ctx} day={menu.day} slots={daySlots} si={menu.si} anchor={menu.anchor} onClose={() => setMenu(null)}
-        onOther={target ? (day, span) => addEvent(target, day, span?.[0], span?.[1]) : undefined} />}
+        onOther={target ? (day, span) => addEvent(target, day, span?.[0], span?.[1]) : undefined}
+        onRepeat={(day, span) => setRepeat({ day, span, srcId: target?.id })} />}
+      {repeat && <RepeatModal sources={ctx.targets} slots={daySlots} init={repeat} onClose={() => setRepeat(null)} />}
     </>
   );
 }

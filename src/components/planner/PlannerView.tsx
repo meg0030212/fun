@@ -14,6 +14,8 @@ import { useStore } from '../../store';
 import { navigate } from '../../ui';
 import { describeFilters } from '../db/dbutils';
 import { SourceEditor as SharedSourceEditor } from '../SourceEditor';
+import { RepeatModal } from '../RepeatEvents';
+import { sourceDateProp } from '../../eventSources';
 
 const WIDTHS: [number, string][] = [[3, '1/4'], [4, '1/3'], [6, '1/2'], [8, '2/3'], [9, '3/4'], [12, '整列']];
 const PAPERS: [string, string][] = [['plain', '空白'], ['grid', '方格'], ['dots', '點點'], ['lined', '橫線']];
@@ -27,6 +29,8 @@ export function PlannerView({ page, readOnly }: { page: Page; readOnly: boolean 
   useEffect(() => { if (!readOnly) migrateWidgetDbLinks(page.id); }, [page.id]); // eslint-disable-line
   const sources = pl.sources || [];
   const dbs = useStore((s) => s.dbs);
+  const [repeat, setRepeat] = useState(false);
+  const datedSources = sources.filter((s) => !s.hidden && sourceDateProp(dbs[s.dbId], s));
   const [settings, setSettings] = useState<{ id: string; anchor: HTMLElement } | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
   const [resizing, setResizing] = useState<{ id: string; w: number; hp?: number } | null>(null);
@@ -116,6 +120,9 @@ export function PlannerView({ page, readOnly }: { page: Page; readOnly: boolean 
             </div>
           ))}
           {canEdit && <button className="btn-ghost sm muted" onClick={(e) => setPop({ kind: 'src-add', anchor: e.currentTarget })}><Icon.plus size={13} /> 連結資料</button>}
+          {canEdit && datedSources.length > 0 && (
+            <button className="btn-ghost sm muted" title="重複行程：一次新增每週、每天或每月固定的行程" onClick={() => setRepeat(true)}><Icon.repeat size={13} /> 重複行程</button>
+          )}
           {sources.length === 0 && <span className="muted small">連結你的排程資料庫，行程就會出現在月曆、時段表與行程區塊，並保持同步。</span>}
         </div>
       )}
@@ -254,6 +261,7 @@ export function PlannerView({ page, readOnly }: { page: Page; readOnly: boolean 
       {srcEdit && sources.find((s) => s.id === srcEdit.id) && (
         <SourceEditor page={page} srcId={srcEdit.id} anchor={srcEdit.anchor} onClose={() => setSrcEdit(null)} />
       )}
+      {repeat && <RepeatModal sources={datedSources} init={{ srcId: pl.addTo }} onClose={() => setRepeat(false)} />}
       {settings && (() => {
         const w = pl.widgets.find((x) => x.id === settings.id);
         return w ? <WidgetSettings page={page} w={w} anchor={settings.anchor} onClose={() => setSettings(null)} /> : null;
